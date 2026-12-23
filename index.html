@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f3a5f"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ferrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ferrer · Facturación</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--tx:#1d2733;--ln:#dde3ea;--ac:#1f3a5f;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#12171e;--card:#1b222c;--tx:#e5eaf1;--ln:#323d4b;--ac:#8fb4e6;--on:#10161f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#12171e;--card:#1b222c;--tx:#e5eaf1;--ln:#323d4b;--ac:#8fb4e6;--on:#10161f}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+nav{display:flex;gap:20px;padding:14px 20px;background:var(--ac);color:var(--on)}nav a{color:inherit;text-decoration:none}nav a[aria-current]{border-bottom:2px solid}
+main{max-width:960px;margin:auto;padding:20px}section{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:18px;margin-bottom:18px;overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+input{display:block;width:100%;min-width:80px;padding:8px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--tx);font:inherit}
+table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ln)}
+select{font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--tx)}button{font:inherit;padding:8px 14px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer}button.p{background:var(--ac);color:var(--on)}button:disabled{opacity:.4}
+.total{text-align:right;font-size:18px}dialog{background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+</style></head><body>
+<nav><strong>Ferrer</strong><a href="#facturas">Facturas</a><a href="#crear">Crear factura</a><a href="#resumen">Resumen</a></nav>
+<main>
+<div id="vf"><h1>Facturas</h1><section><div class="grid" style="margin-bottom:12px"><label>Cliente <select id="f-nombre" style="width:100%"></select></label><label>Empresa <select id="f-empresa" style="width:100%"></select></label><label>Desde <input type="date" id="f-desde"></label><label>Hasta <input type="date" id="f-hasta"></label></div><table><thead><tr><th>Nº factura</th><th>Cliente</th><th>Empresa</th><th>Fecha</th><th>Total</th><th>Estado</th></tr></thead><tbody id="lista"></tbody></table></section><p id="aviso" role="status"></p><p><button type="button" id="exp">Guardar copia de seguridad</button> <button type="button" id="imp">Restaurar copia</button><input type="file" id="arch" accept=".json,application/json" hidden></p></div>
+<div id="vr" hidden><h1>Resumen</h1><section><label>Ver por <select id="periodo"><option value="mes">Meses</option><option value="tri">Trimestres</option><option value="ano">Años</option></select></label><p><span style="color:var(--ac)">■</span> Pagadas &nbsp; <span style="color:#d99a2b">■</span> Pendientes</p><div id="grafica" style="display:flex;gap:10px;overflow-x:auto;margin-bottom:16px"></div><table><thead><tr><th>Periodo</th><th>Pagadas</th><th>Pendientes</th><th>Total</th></tr></thead><tbody id="resumen"></tbody></table><p>Importes con IVA. Pendientes son las facturas emitidas sin pagar; los borradores no cuentan.</p></section></div>
+<form id="vc" hidden><h1>Crear factura</h1>
+<section><h2>Datos del cliente</h2><div class="grid">
+<label>Nombre de cliente<input name="nombre" required></label><label>Email<input name="email" type="email" required></label>
+<label>Empresa<input name="empresa" required></label><label>CIF<input name="cif" required></label><label>Dirección<input name="direccion" required></label><label>Código postal y ciudad<input name="cp" required></label></div></section>
+<section><h2>Datos de la obra</h2><div class="grid"><label>Título de la factura<input name="obra" required></label><label>Dirección de la obra<input name="obraDir" required></label></div></section>
+<section><h2>Líneas de servicio</h2><table><thead><tr><th>Descripción del servicio</th><th>Precio unitario (€)</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead><tbody id="lineas"></tbody></table>
+<button type="button" id="mas">+ Añadir línea</button><label>IVA <select name="tipo" id="tipo"><option value="21">21 %</option><option value="10">10 %</option><option value="4">4 %</option><option value="0">0 %</option></select></label>
+<label>Pago <select name="plazos"><option value="1">Pago único</option><option value="3">Fraccionado a 3 meses</option><option value="6">Fraccionado a 6 meses</option><option value="9">Fraccionado a 9 meses</option><option value="12">Fraccionado a 1 año</option></select></label>
+<label>Mensaje de agradecimiento <select name="gracias"><option value="1">Incluir</option><option value="0">No incluir</option></select></label>
+<p class="total">Base: <span id="base"></span> · IVA: <span id="iva"></span><br>Total con IVA: <strong id="total"></strong></p></section>
+<button class="p">Guardar factura</button></form>
+</main>
+<dialog id="visor" style="width:min(820px,96vw);max-height:92vh"><button type="button" class="p" id="bajar">Descargar PDF</button> <a id="wa" target="_blank" rel="noopener" style="color:var(--ac);margin:0 8px">Enviar por WhatsApp</a> <a id="mail" target="_blank" rel="noopener" style="color:var(--ac);margin-right:8px">Enviar por email</a> <button type="button" onclick="this.parentNode.close()">Cerrar</button><p id="estado" role="status"></p><div id="hojas"></div></dialog>
+<dialog id="dlg"><p>Hay datos sin guardar. ¿Salir y perderlos?</p><form method="dialog"><button value="no">Seguir editando</button> <button value="si">Salir</button></form></dialog>
+<script>window.listo=(async()=>{const L=[['lib/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'],['lib/jspdf.plugin.autotable.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'],['lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'],['lib/pdf.worker.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js']];
+for(const [a,b] of L)await new Promise(r=>{const c=u=>{const e=document.createElement('script');e.src=u;return e},s=c(a);s.onload=r;s.onerror=()=>{const t=c(b);t.onload=r;t.onerror=r;document.head.append(t)};document.head.append(s)})})()</script>
+<script>
+const $=id=>document.getElementById(id), eur=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n);
+let facturas=[];
+try{facturas=JSON.parse(localStorage.getItem('facturas-v2'))||facturas}catch(e){}
+let sucio=false;
+const total=ls=>ls.reduce((s,l)=>s+Math.round(l[1]*100)*l[2],0)/100;
+const iva=(b,t=21)=>Math.round(Math.round(b*100)*t/100)/100, conIva=(ls,t=21)=>Math.round((total(ls)+iva(total(ls),t))*100)/100;
+const dinero=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always',minimumFractionDigits:n%1?2:0}).format(n);
+const el=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt??'';return e};
+const filtros=['nombre','empresa'];
+const guardar=()=>{try{localStorage.setItem('facturas-v2',JSON.stringify(facturas))}catch(e){}};
+function pintar(){
+  filtros.forEach(k=>{const s=$('f-'+k), v=s.value;
+    s.replaceChildren(new Option('Todos',''),...[...new Set(facturas.map(f=>f[k]))].map(x=>new Option(x,x)));s.value=v;s.onchange=pintar});
+  const desde=$('f-desde').value, hasta=$('f-hasta').value, iso=f=>f.fecha.split('/').reverse().join('-');
+  $('f-desde').onchange=$('f-hasta').onchange=pintar;
+  $('lista').replaceChildren(...facturas.filter(f=>(!desde||iso(f)>=desde)&&(!hasta||iso(f)<=hasta)&&filtros.every(k=>!$('f-'+k).value||f[k]===$('f-'+k).value)).map(f=>{
+    const tr=el('tr');
+    [f.numero,f.nombre,f.empresa,f.fecha,eur(conIva(f.lineas,f.tipo))].forEach(v=>tr.append(el('td',v)));
+    const sel=el('select');sel.setAttribute('aria-label','Estado');['borrador','emitida','pagada'].forEach(v=>sel.add(new Option(v[0].toUpperCase()+v.slice(1),v)));
+    sel.value=f.estado;sel.onclick=e=>e.stopPropagation();sel.onchange=()=>{f.estado=sel.value;guardar()};
+    const te=el('td');te.append(sel);tr.append(te);
+    tr.tabIndex=0;tr.style.cursor='pointer';tr.title='Abrir factura';
+    tr.onclick=()=>abrir(f);tr.onkeydown=e=>{if(e.key==='Enter'&&e.target===tr)abrir(f)};return tr;
+  }));
+}
+async function abrir(f){
+  try{
+    await window.listo;
+    const d=new jspdf.jsPDF(), azul=[54,124,162], base=total(f.lineas);
+    const [dia,mes,a]=f.fecha.split('/'), m='enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ')[mes-1];
+    const t=(x,px,py,size,estilo='normal',color=[20,20,20])=>{d.setFont('helvetica',estilo).setFontSize(size).setTextColor(...color);d.text(x,px,py)};
+    const tipo=+(f.tipo??21), gris=[110,110,110], der={align:'right'};
+    const r=(x,py,size,estilo='normal',color=[20,20,20])=>{d.setFont('helvetica',estilo).setFontSize(size).setTextColor(...color);d.text(x,189,py,der)};
+    const linea=y=>d.setDrawColor(...azul).setLineWidth(.5).line(21,y,189,y);
+    t('Acometidas Ferrer',21,24,20,'bold',azul);t('Desde 1998',21,31,10,'normal',gris);
+    r(['610 38 90 88','ferrer.poceria@gmail.com','ferrer-poceria.es'],21,9,'normal',gris);linea(38);
+    t('FACTURA '+f.numero,21,50,15,'bold');r(`Fecha: ${dia}/${m}/${a}`,50,10);
+    t('EMISOR',21,62,8,'bold',azul);t(['Alfonso Ferrer Rodríguez','NIF: 04847183W','Calle Fuentechica 15','C. P. 28034 Madrid'],21,68,10);
+    t('CLIENTE',21,95,8,'bold',azul);const cli=[f.empresa,'CIF: '+f.cif,f.direccion,f.cp].flatMap(x=>d.setFontSize(10).splitTextToSize(x||'',168));t(cli,21,101,10);
+    let y=104+cli.length*4.5;const c=d.setFontSize(10).splitTextToSize(f.obra,168);t(c,21,y,10,'bold');
+    y+=c.length*5;t(f.obraDir,21,y,10);
+    d.autoTable({startY:y+8,margin:{left:21,right:21,bottom:30},theme:'grid',
+      head:[['Descripción','Cantidad','Precio','Importe']],body:f.lineas.map(l=>[l[0],l[2],dinero(l[1]),dinero(total([l]))]),
+      styles:{fontSize:10,cellPadding:3,lineColor:[120,120,120],lineWidth:.2},headStyles:{fillColor:azul},
+      columnStyles:{1:{cellWidth:24},2:{cellWidth:30},3:{cellWidth:32}},
+      didParseCell:h=>{if(h.column.index>0)h.cell.styles.halign='right'}});
+    y=d.lastAutoTable.finalY+9; if(y>200){d.addPage();y=30}
+    [['Base imponible',base],[`IVA ${tipo} %`,iva(base,tipo)]].forEach(([k,v])=>{t(k,125,y,10,'normal',gris);r(dinero(v),y,10);y+=7});
+    linea(y-3);t('Total',125,y+4,13,'bold');r(dinero(conIva(f.lineas,tipo)),y+4,13,'bold');
+    y+=20;t('FORMA DE PAGO',21,y,8,'bold',azul);t(['Transferencia bancaria (Ibercaja)','IBAN: ES66 2085 8299 1203 3016 6601'],21,y+6,10);
+    const plazos=+(f.plazos??1);y+=16;
+    if(plazos===1){t('Pago único',21,y,10);y+=8}
+    else{
+      const cent=Math.round(conIva(f.lineas,f.tipo)*100), cuota=Math.floor(cent/plazos);
+      d.autoTable({startY:y,margin:{left:21,right:21,bottom:30},theme:'grid',head:[['Cuota','Vencimiento','Importe']],
+        body:Array.from({length:plazos},(_,i)=>{
+          const ultimo=new Date(+a,+mes+i+1,0).getDate(), v=new Date(+a,+mes+i,Math.min(+dia,ultimo));
+          return [`${i+1} de ${plazos}`,v.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}),dinero((i<plazos-1?cuota:cent-cuota*(plazos-1))/100)];
+        }),
+        styles:{fontSize:9,cellPadding:1.5,lineColor:[120,120,120],lineWidth:.2},headStyles:{fillColor:azul}});
+      y=d.lastAutoTable.finalY+8;
+    }
+    if(y>240){d.addPage();y=30}
+    if((f.gracias??'1')==='1'){t('Gracias por la confianza. Un placer colaborar en este proyecto.',21,y,10,'normal',gris);y+=10}
+    t(['Atentamente,','Alfonso Ferrer Rodríguez',`Madrid, ${+dia} de ${m} de ${a}`],21,y,10);
+    const nombre='Factura-'+f.numero.replace('/','-')+'.pdf';
+    $('bajar').onclick=async()=>{
+      try{const dl=await window.claude?.use('downloads');
+        if(dl) await dl.save({filename:nombre,data:d.output('blob')}); else d.save(nombre);
+      }catch(e){$('estado').textContent='No se ha completado la descarga.'}
+    };
+    const texto=`Hola, le envío la factura ${f.numero} (${f.obra}) por ${dinero(conIva(f.lineas,f.tipo))}. Un saludo, Alfonso Ferrer.`;
+    $('mail').href=`mailto:${f.email||''}?subject=${encodeURIComponent('Factura '+f.numero+' - Acometidas Ferrer')}&body=${encodeURIComponent(texto)}`;
+    $('wa').href='https://wa.me/?text='+encodeURIComponent(texto);
+    $('mail').onclick=$('wa').onclick=()=>{$('bajar').click();$('estado').textContent='Adjunta el PDF descargado al mensaje.'};
+    $('estado').textContent='';$('hojas').replaceChildren();$('visor').showModal();
+    const doc=await pdfjsLib.getDocument({data:d.output('arraybuffer'),isEvalSupported:false}).promise;
+    for(let i=1;i<=doc.numPages;i++){
+      const pag=await doc.getPage(i), vp=pag.getViewport({scale:2}), c=el('canvas');
+      c.width=vp.width;c.height=vp.height;c.style.cssText='display:block;width:100%;margin-top:10px';$('hojas').append(c);
+      await pag.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    }
+  }catch(e){$('aviso').textContent='No se ha podido abrir la factura.'}
+}
+function calcular(){
+  const filas=[...$('lineas').children].map(tr=>{const [d,p,c]=[...tr.querySelectorAll('input')].map(i=>i.value);const l=[d,+p,+c];tr.cells[3].textContent=eur(total([l]));return l});
+  $('base').textContent=eur(total(filas));$('iva').textContent=eur(iva(total(filas),+$('tipo').value));$('total').textContent=eur(conIva(filas,+$('tipo').value));
+  [...$('lineas').querySelectorAll('button')].forEach(b=>b.disabled=filas.length===1);
+  return filas;
+}
+function linea(){
+  const tr=el('tr');
+  [{'aria-label':'Descripción'},{'aria-label':'Precio unitario',type:'number',min:0,step:'0.01'},{'aria-label':'Cantidad',type:'number',min:1,step:1,value:1}].forEach(a=>{
+    const i=el('input');Object.entries(a).forEach(([k,v])=>i.setAttribute(k,v));i.required=true;const td=el('td');td.append(i);tr.append(td)});
+  const b=el('button','Eliminar');b.type='button';b.onclick=()=>{tr.remove();sucio=true;calcular()};
+  const td=el('td');td.append(b);tr.append(el('td'),td);$('lineas').append(tr);calcular();
+}
+function limpiar(){$('vc').reset();$('lineas').replaceChildren();linea();sucio=false}
+function resumir(){
+  const tipo=$('periodo').value, meses='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' '), grupos={};
+  facturas.filter(f=>f.estado==='pagada'||f.estado==='emitida').forEach(f=>{
+    const [,m,a]=f.fecha.split('/'), t=Math.ceil(m/3);
+    const [k,n]=tipo==='mes'?[a+m,meses[m-1]+' '+a]:tipo==='tri'?[a+t,t+'.º trimestre '+a]:[a,a];
+    const g=grupos[k]??={n,pagada:0,emitida:0};g[f.estado]+=Math.round(conIva(f.lineas,f.tipo)*100);
+  });
+  const orden=Object.keys(grupos).sort(), max=Math.max(1,...orden.map(k=>Math.max(grupos[k].pagada,grupos[k].emitida)));
+  $('grafica').replaceChildren(...orden.map(k=>{
+    const g=grupos[k], col=el('div'), zona=el('div');col.style.cssText='flex:1;min-width:170px;text-align:center;font-size:12px';
+    zona.style.cssText='height:180px;display:flex;justify-content:center;align-items:flex-end;gap:6px';
+    [['pagada','var(--ac)'],['emitida','#d99a2b']].forEach(([e,color])=>{const c=el('div'),b=el('div');c.style.width='76px';b.style.cssText=`width:44px;margin:auto;height:${g[e]/max*150}px;background:${color}`;c.append(el('strong',dinero(g[e]/100)),b);zona.append(c)});
+    col.append(zona,el('div',g.n),el('div','Total: '+dinero((g.pagada+g.emitida)/100)));return col;
+  }));
+  const filas=Object.keys(grupos).sort().reverse().map(k=>{const g=grupos[k],tr=el('tr');[g.n,...[g.pagada,g.emitida,g.pagada+g.emitida].map(c=>dinero(c/100))].forEach(v=>tr.append(el('td',v)));return tr});
+  if(!filas.length){const tr=el('tr'),td=el('td','No hay facturas emitidas ni pagadas.');td.colSpan=4;tr.append(td);filas.push(tr)}
+  $('resumen').replaceChildren(...filas);
+}
+$('periodo').onchange=resumir;
+function ver(v){
+  if(v==='resumen')resumir();
+  $('vr').hidden=v!=='resumen';
+  $('vf').hidden=v!=='facturas';$('vc').hidden=v!=='crear';
+  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+}
+function ruta(){
+  const v=['crear','resumen'].includes(location.hash.slice(1))?location.hash.slice(1):'facturas';
+  if(v!=='crear'&&sucio&&!$('vc').hidden){$('dlg').returnValue='';$('dlg').showModal();return}
+  ver(v);
+}
+$('dlg').onclose=()=>{if($('dlg').returnValue==='si'){limpiar();ver(location.hash.slice(1)||'facturas')}else location.hash='crear'};
+$('mas').onclick=()=>{sucio=true;linea()};
+$('vc').oninput=()=>{sucio=true;calcular()};
+$('vc').onsubmit=e=>{
+  e.preventDefault();
+  const yy=String(new Date().getFullYear()).slice(2);
+  const n=Math.max(yy==='26'?78:0,...facturas.filter(f=>f.numero.endsWith('/'+yy)).map(f=>parseInt(f.numero)))+1;
+  facturas.unshift({...Object.fromEntries(new FormData($('vc'))),lineas:calcular(),estado:'borrador',fecha:new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}),numero:`${n}/${yy}`});
+  try{localStorage.setItem('facturas-v2',JSON.stringify(facturas))}catch(e){}
+  limpiar();[...filtros,'desde','hasta'].forEach(k=>$('f-'+k).value='');pintar();location.hash='facturas';ver('facturas');
+};
+addEventListener('hashchange',ruta);
+addEventListener('beforeunload',e=>{if(sucio)e.preventDefault()});
+const guardarArchivo=async(nombre,blob)=>{
+  let dl;try{dl=await window.claude?.use('downloads')}catch(e){}
+  if(dl)await dl.save({filename:nombre,data:blob});
+  else{const a=el('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+};
+function avisar(){let c=null;try{c=localStorage.getItem('ultima-copia')}catch(e){}
+  $('aviso').textContent=(c?`Última copia de seguridad: ${new Date(+c).toLocaleDateString('es-ES')}.`:'Aún no has hecho ninguna copia de seguridad.')+' Los datos se guardan solo en este dispositivo.'}
+$('exp').onclick=async()=>{
+  try{await guardarArchivo(`copia-facturas-${new Date().toISOString().slice(0,10)}.json`,new Blob([JSON.stringify({version:2,facturas},null,1)],{type:'application/json'}));
+    try{localStorage.setItem('ultima-copia',Date.now())}catch(e){}avisar()}
+  catch(e){$('aviso').textContent='No se ha podido guardar la copia.'}
+};
+$('imp').onclick=()=>$('arch').click();
+$('arch').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+    const datos=JSON.parse(await file.text()), lista=Array.isArray(datos)?datos:datos.facturas;
+    const ok=Array.isArray(lista)&&lista.every(f=>f&&typeof f.numero==='string'&&typeof f.fecha==='string'&&Array.isArray(f.lineas)&&f.lineas.length&&f.lineas.every(l=>Array.isArray(l)&&typeof l[0]==='string'&&typeof l[1]==='number'&&typeof l[2]==='number'));
+    if(!ok)throw 0;
+    const nuevas=lista.filter(f=>!facturas.some(x=>x.numero===f.numero)), k=f=>{const [n,y]=f.numero.split('/');return (+y*1e5+ +n)||0};
+    facturas=[...nuevas,...facturas].sort((a,b)=>k(b)-k(a));guardar();pintar();
+    $('aviso').textContent=`Restauradas ${nuevas.length} factura(s); ${lista.length-nuevas.length} ya existían.`;
+  }catch(e){$('aviso').textContent='El archivo no es una copia válida.'}
+};
+try{navigator.storage?.persist?.()}catch(e){}
+avisar();limpiar();pintar();ruta();
+</script><script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script></body></html>
