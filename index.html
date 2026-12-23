@@ -30,7 +30,7 @@ select{font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px;bac
 <p class="total">Base: <span id="base"></span> · IVA: <span id="iva"></span><br>Total con IVA: <strong id="total"></strong></p></section>
 <button class="p">Guardar factura</button></form>
 </main>
-<dialog id="visor" style="width:min(820px,96vw);max-height:92vh"><button type="button" class="p" id="bajar">Descargar PDF</button> <a id="wa" target="_blank" rel="noopener" style="color:var(--ac);margin:0 8px">Enviar por WhatsApp</a> <a id="mail" target="_blank" rel="noopener" style="color:var(--ac);margin-right:8px">Enviar por email</a> <button type="button" onclick="this.parentNode.close()">Cerrar</button><p id="estado" role="status"></p><div id="hojas"></div></dialog>
+<dialog id="visor" style="width:min(820px,96vw);max-height:92vh"><button type="button" class="p" id="bajar">Descargar PDF</button> <a id="wa" target="_blank" rel="noopener" style="color:var(--ac);margin:0 8px">Enviar por WhatsApp</a> <a id="mail" target="_blank" rel="noopener" style="color:var(--ac);margin-right:8px">Enviar por email</a> <button type="button" onclick="this.parentNode.close()">Cerrar</button> <button type="button" id="borrar">Eliminar factura</button><p id="estado" role="status"></p><div id="conf" hidden><p id="conf-t"></p><button type="button" class="p" id="conf-si">Sí, eliminar</button> <button type="button" id="conf-no">Cancelar</button></div><div id="hojas"></div></dialog>
 <dialog id="dlg"><p>Hay datos sin guardar. ¿Salir y perderlos?</p><form method="dialog"><button value="no">Seguir editando</button> <button value="si">Salir</button></form></dialog>
 <script>window.listo=(async()=>{const L=[['jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'],['jspdf.plugin.autotable.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'],['pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'],['pdf.worker.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js']];
 for(const [a,b] of L)await new Promise(r=>{const c=u=>{const e=document.createElement('script');e.src=u;return e},s=c(a);s.onload=r;s.onerror=()=>{const t=c(b);t.onload=r;t.onerror=r;document.head.append(t)};document.head.append(s)})})()</script>
@@ -110,6 +110,10 @@ async function abrir(f){
     $('mail').href=`mailto:${f.email||''}?subject=${encodeURIComponent('Factura '+f.numero+' - Acometidas Ferrer')}&body=${encodeURIComponent(texto)}`;
     $('wa').href='https://wa.me/?text='+encodeURIComponent(texto);
     $('mail').onclick=$('wa').onclick=()=>{$('bajar').click();$('estado').textContent='Adjunta el PDF descargado al mensaje.'};
+    $('conf').hidden=true;
+    $('borrar').onclick=()=>{$('conf-t').textContent=`¿Eliminar la factura ${f.numero}? No se puede deshacer.`+(f.estado==='borrador'?'':` Ya está ${f.estado}: si la has enviado al cliente, lo correcto es emitir una factura rectificativa.`);$('conf').hidden=false};
+    $('conf-no').onclick=()=>{$('conf').hidden=true};
+    $('conf-si').onclick=()=>{facturas=facturas.filter(x=>x!==f);guardar();$('visor').close();pintar();$('aviso').textContent=`Factura ${f.numero} eliminada.`};
     $('estado').textContent='';$('hojas').replaceChildren();$('visor').showModal();
     const doc=await pdfjsLib.getDocument({data:d.output('arraybuffer'),isEvalSupported:false}).promise;
     for(let i=1;i<=doc.numPages;i++){
