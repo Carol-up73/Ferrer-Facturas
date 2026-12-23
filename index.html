@@ -13,6 +13,14 @@ input{display:block;width:100%;min-width:80px;padding:8px;border:1px solid var(-
 table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ln)}
 select{font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--tx)}button{font:inherit;padding:8px 14px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer}button.p{background:var(--ac);color:var(--on)}button:disabled{opacity:.4}
 .total{text-align:right;font-size:18px}dialog{background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+table{display:block}thead{position:absolute;left:-9999px}tbody,tr{display:block}
+tr{border:1px solid var(--ln);border-radius:8px;margin-bottom:10px;padding:4px 12px}
+td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border:0;text-align:right}
+td::before{content:attr(data-label);font-weight:600;color:var(--ac);text-align:left;flex:none}
+td input,td select{width:auto;flex:1;max-width:62%;min-width:0}
+main{padding:12px}section{padding:14px}nav{flex-wrap:wrap;gap:6px 18px;padding:12px 14px}
+button,select,input{min-height:42px}section>label{display:block;margin-top:12px}section>label select{display:block;width:100%;margin-top:4px}#mas{margin-top:4px}.total{font-size:16px}
+@media(min-width:720px){main{padding:20px}table{display:table}thead{position:static;display:table-header-group}tbody{display:table-row-group}tr{display:table-row;border:0;padding:0;margin:0}td{display:table-cell;padding:8px 6px;border-bottom:1px solid var(--ln);text-align:left}td::before{content:none}td input,td select{width:100%;max-width:none}}
 </style></head><body>
 <nav><strong>Ferrer</strong><a href="#facturas">Facturas</a><a href="#crear">Crear factura</a><a href="#resumen">Resumen</a></nav>
 <main>
@@ -43,6 +51,7 @@ const total=ls=>ls.reduce((s,l)=>s+Math.round(l[1]*100)*l[2],0)/100;
 const iva=(b,t=21)=>Math.round(Math.round(b*100)*t/100)/100, conIva=(ls,t=21)=>Math.round((total(ls)+iva(total(ls),t))*100)/100;
 const dinero=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always',minimumFractionDigits:n%1?2:0}).format(n);
 const el=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt??'';return e};
+const etiquetar=tb=>{const h=[...tb.closest('table').tHead.rows[0].cells].map(c=>c.textContent);[...tb.rows].forEach(r=>{if(r.cells.length>1)[...r.cells].forEach((c,i)=>c.dataset.label=h[i]||'')})};
 const filtros=['nombre','empresa'];
 const guardar=()=>{try{localStorage.setItem('facturas-v2',JSON.stringify(facturas))}catch(e){}};
 function pintar(){
@@ -58,7 +67,7 @@ function pintar(){
     const te=el('td');te.append(sel);tr.append(te);
     tr.tabIndex=0;tr.style.cursor='pointer';tr.title='Abrir factura';
     tr.onclick=()=>abrir(f);tr.onkeydown=e=>{if(e.key==='Enter'&&e.target===tr)abrir(f)};return tr;
-  }));
+  }));etiquetar($('lista'));
 }
 async function abrir(f){
   try{
@@ -134,7 +143,7 @@ function linea(){
   [{'aria-label':'Descripción'},{'aria-label':'Precio unitario',type:'number',min:0,step:'0.01'},{'aria-label':'Cantidad',type:'number',min:1,step:1,value:1}].forEach(a=>{
     const i=el('input');Object.entries(a).forEach(([k,v])=>i.setAttribute(k,v));i.required=true;const td=el('td');td.append(i);tr.append(td)});
   const b=el('button','Eliminar');b.type='button';b.onclick=()=>{tr.remove();sucio=true;calcular()};
-  const td=el('td');td.append(b);tr.append(el('td'),td);$('lineas').append(tr);calcular();
+  const td=el('td');td.append(b);tr.append(el('td'),td);$('lineas').append(tr);etiquetar($('lineas'));calcular();
 }
 function limpiar(){$('vc').reset();$('lineas').replaceChildren();linea();sucio=false}
 function resumir(){
@@ -153,7 +162,7 @@ function resumir(){
   }));
   const filas=Object.keys(grupos).sort().reverse().map(k=>{const g=grupos[k],tr=el('tr');[g.n,...[g.pagada,g.emitida,g.pagada+g.emitida].map(c=>dinero(c/100))].forEach(v=>tr.append(el('td',v)));return tr});
   if(!filas.length){const tr=el('tr'),td=el('td','No hay facturas emitidas ni pagadas.');td.colSpan=4;tr.append(td);filas.push(tr)}
-  $('resumen').replaceChildren(...filas);
+  $('resumen').replaceChildren(...filas);etiquetar($('resumen'));
 }
 $('periodo').onchange=resumir;
 function ver(v){
