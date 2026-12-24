@@ -24,7 +24,7 @@ button,select,input{min-height:42px}section>label{display:block;margin-top:12px}
 </style></head><body>
 <nav><strong>Ferrer</strong><a href="#facturas">Facturas</a><a href="#crear">Crear factura</a><a href="#resumen">Resumen</a></nav>
 <main>
-<div id="vf"><h1>Facturas</h1><section><div class="grid" style="margin-bottom:12px"><label>Cliente <select id="f-nombre" style="width:100%"></select></label><label>Empresa <select id="f-empresa" style="width:100%"></select></label><label>Desde <input type="date" id="f-desde"></label><label>Hasta <input type="date" id="f-hasta"></label></div><table><thead><tr><th>Nº factura</th><th>Cliente</th><th>Empresa</th><th>Fecha</th><th>Total</th><th>Estado</th></tr></thead><tbody id="lista"></tbody></table></section><p id="aviso" role="status"></p><p><button type="button" id="exp">Guardar copia de seguridad</button> <button type="button" id="imp">Restaurar copia</button><input type="file" id="arch" accept=".json,application/json" hidden></p></div>
+<div id="vf"><h1>Facturas</h1><section><div class="grid" style="margin-bottom:12px"><label>Cliente <select id="f-nombre" style="width:100%"></select></label><label>Empresa <select id="f-empresa" style="width:100%"></select></label><label>Desde <input type="date" id="f-desde"></label><label>Hasta <input type="date" id="f-hasta"></label></div><table><thead><tr><th>Nº factura</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th></tr></thead><tbody id="lista"></tbody></table></section><p id="aviso" role="status"></p><p><button type="button" id="exp">Guardar copia de seguridad</button> <button type="button" id="imp">Restaurar copia</button><input type="file" id="arch" accept=".json,application/json" hidden></p></div>
 <div id="vr" hidden><h1>Resumen</h1><section><label>Ver por <select id="periodo"><option value="mes">Meses</option><option value="tri">Trimestres</option><option value="ano">Años</option></select></label><p><span style="color:var(--ac)">■</span> Pagadas &nbsp; <span style="color:#d99a2b">■</span> Pendientes</p><div id="grafica" style="display:flex;gap:10px;overflow-x:auto;margin-bottom:16px"></div><table><thead><tr><th>Periodo</th><th>Pagadas</th><th>Pendientes</th><th>Total</th></tr></thead><tbody id="resumen"></tbody></table><p>Importes con IVA. Pendientes son las facturas emitidas sin pagar; los borradores no cuentan.</p></section></div>
 <form id="vc" hidden><h1>Crear factura</h1>
 <section><h2>Datos del cliente</h2><div class="grid">
@@ -61,7 +61,7 @@ function pintar(){
   $('f-desde').onchange=$('f-hasta').onchange=pintar;
   $('lista').replaceChildren(...facturas.filter(f=>(!desde||iso(f)>=desde)&&(!hasta||iso(f)<=hasta)&&filtros.every(k=>!$('f-'+k).value||f[k]===$('f-'+k).value)).map(f=>{
     const tr=el('tr');
-    [f.numero,f.nombre,f.empresa,f.fecha,eur(conIva(f.lineas,f.tipo))].forEach(v=>tr.append(el('td',v)));
+    [f.numero,f.nombre,f.fecha,eur(conIva(f.lineas,f.tipo))].forEach(v=>tr.append(el('td',v)));
     const sel=el('select');sel.setAttribute('aria-label','Estado');['borrador','emitida','pagada'].forEach(v=>sel.add(new Option(v[0].toUpperCase()+v.slice(1),v)));
     sel.value=f.estado;sel.onclick=e=>e.stopPropagation();sel.onchange=()=>{f.estado=sel.value;guardar()};
     const te=el('td');te.append(sel);tr.append(te);
