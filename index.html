@@ -108,7 +108,7 @@ async function abrir(f){
     }
     if(y>240){d.addPage();y=30}
     if((f.gracias??'1')==='1'){t('Gracias por la confianza. Un placer colaborar en este proyecto.',21,y,10,'normal',gris);y+=10}
-    t(['Atentamente,','Alfonso Ferrer Rodríguez',`Madrid, ${+dia} de ${m} de ${a}`],21,y,10);
+    t(['Atentamente,','Alfonso Ferrer Rodríguez'],21,y,10);r(`Madrid, ${+dia} de ${m} de ${a}`,y,10);
     const nombre='Factura-'+f.numero.replace('/','-')+'.pdf';
     $('bajar').onclick=async()=>{
       try{const dl=await window.claude?.use('downloads');
